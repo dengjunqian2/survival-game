@@ -45,6 +45,13 @@ export const CFG = {
     // Wolves will not step inside a lit campfire's ward radius.
     fireWard: 235,
     spawnPerNight: [2, 3, 4],
+    // From night 2 one wolf is an alpha: bigger, faster, harder, richer.
+    alphaHp: 85,
+    alphaSpeedBonus: 12,
+    alphaBite: 12,
+    alphaMeat: 3,
+    // Every wolf gets a little quicker as the nights go on.
+    speedPerDay: 5,
   },
 
   // Crafting recipes: key, name, cost, and what it builds.

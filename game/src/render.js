@@ -56,6 +56,28 @@ function groundCanvas(world) {
     g.ellipse(x, y, r, r * 0.7, rnd() * 3, 0, Math.PI * 2);
     g.fill();
   }
+  // Fine speckle so the grass is not one flat wash.
+  for (let i = 0; i < 700; i++) {
+    const x = rnd() * world.w;
+    const y = rnd() * world.h;
+    g.fillStyle = rnd() < 0.6 ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.04)';
+    g.beginPath();
+    g.arc(x, y, 1 + rnd() * 2.5, 0, Math.PI * 2);
+    g.fill();
+  }
+  // Soft shade discs under trunks and boulders, so nothing floats.
+  for (const t of world.trees) {
+    g.fillStyle = 'rgba(0,0,0,0.13)';
+    g.beginPath();
+    g.ellipse(t.x, t.y + 5, t.r * 1.15, t.r * 0.5, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+  for (const r of world.rocks) {
+    g.fillStyle = 'rgba(0,0,0,0.10)';
+    g.beginPath();
+    g.ellipse(r.x, r.y + 3, r.r, r.r * 0.5, 0, 0, Math.PI * 2);
+    g.fill();
+  }
   // Worn dirt around the spawn clearing.
   g.fillStyle = 'rgba(138,107,70,0.2)';
   g.beginPath();
@@ -76,6 +98,29 @@ function groundCanvas(world) {
   g.beginPath();
   g.ellipse(p.x - 20, p.y - 8, p.rx * 0.55, p.ry * 0.4, -0.2, 0.3, 2.2);
   g.stroke();
+  // Lily pads on the water, reeds at the edge.
+  for (let i = 0; i < 5; i++) {
+    const a = rnd() * Math.PI * 2;
+    const lx = p.x + Math.cos(a) * p.rx * 0.55;
+    const ly = p.y + Math.sin(a) * p.ry * 0.55;
+    g.fillStyle = '#3e7a34';
+    g.beginPath();
+    g.ellipse(lx, ly, 12 + rnd() * 6, 8 + rnd() * 4, rnd() * 3, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.strokeStyle = '#2f6129';
+  g.lineWidth = 2.5;
+  for (let i = 0; i < 9; i++) {
+    const a = -0.4 + rnd() * 0.8 + Math.PI; // reeds along the near edge
+    const rx = p.x + Math.cos(a) * (p.rx - 6);
+    const ry = p.y + Math.sin(a) * (p.ry - 6) + 4;
+    for (let j = -1; j <= 1; j++) {
+      g.beginPath();
+      g.moveTo(rx + j * 4, ry);
+      g.quadraticCurveTo(rx + j * 5, ry - 10, rx + j * 7, ry - 15 - rnd() * 5);
+      g.stroke();
+    }
+  }
   groundCache = c;
   groundSeed = world.seed;
   return c;
@@ -115,10 +160,29 @@ function drawTree(ctx, t, time) {
   const sway = Math.sin(time * 0.9 + t.seed) * 1.5;
   ctx.fillStyle = PAL.trunk;
   ctx.fillRect(t.x - 3, t.y - 4, 6, 12);
-  circle(ctx, t.x + sway, t.y - 16, t.r, PAL.leafDark);
-  circle(ctx, t.x - 6 + sway, t.y - 10, t.r * 0.75, PAL.leaf);
-  circle(ctx, t.x + 6 + sway, t.y - 10, t.r * 0.7, PAL.leaf);
-  circle(ctx, t.x + sway * 0.5, t.y - 22, t.r * 0.6, PAL.leafLight);
+  if (t.pine) {
+    // Pines: stacked triangles, darker green — a second silhouette in the vale.
+    const tiers = [
+      { y: -30, w: 13 },
+      { y: -20, w: 17 },
+      { y: -10, w: 21 },
+    ];
+    const shades = [PAL.leafDark, '#356e2c', PAL.leaf];
+    tiers.forEach((tier, i) => {
+      ctx.fillStyle = shades[i];
+      ctx.beginPath();
+      ctx.moveTo(t.x + sway * 0.4, t.y + tier.y - 8);
+      ctx.lineTo(t.x - tier.w + sway, t.y + tier.y + 8);
+      ctx.lineTo(t.x + tier.w + sway, t.y + tier.y + 8);
+      ctx.closePath();
+      ctx.fill();
+    });
+  } else {
+    circle(ctx, t.x + sway, t.y - 16, t.r, PAL.leafDark);
+    circle(ctx, t.x - 6 + sway, t.y - 10, t.r * 0.75, PAL.leaf);
+    circle(ctx, t.x + 6 + sway, t.y - 10, t.r * 0.7, PAL.leaf);
+    circle(ctx, t.x + sway * 0.5, t.y - 22, t.r * 0.6, PAL.leafLight);
+  }
   // Hit flash while being chopped.
   if (t.hp < t.maxHp) {
     ctx.fillStyle = 'rgba(255,255,255,0.25)';
@@ -288,6 +352,16 @@ function flame(ctx, x, y, r, time) {
 }
 
 function drawWolf(ctx, w, time) {
+  // The alpha is drawn a fifth larger, with darker fur and a pale chest.
+  if (w.alpha) {
+    ctx.save();
+    ctx.translate(w.x, w.y);
+    ctx.scale(1.2, 1.2);
+    ctx.translate(-w.x, -w.y);
+  }
+  const fur = w.alpha ? '#5e5a66' : '#7d7a84';
+  const furHead = w.alpha ? '#6e6a78' : '#8a8794';
+  const furDark = w.alpha ? '#4a4652' : '#6e6a72';
   const bob = Math.sin(w.walkPhase) * 2;
   ctx.fillStyle = 'rgba(0,0,0,0.25)';
   ctx.beginPath();
@@ -295,21 +369,35 @@ function drawWolf(ctx, w, time) {
   ctx.fill();
   const fx = w.dir.x >= 0 ? 1 : -1;
   // Tail.
-  ctx.strokeStyle = '#6e6a72';
+  ctx.strokeStyle = furDark;
   ctx.lineWidth = 4;
   ctx.beginPath();
   ctx.moveTo(w.x - fx * 12, w.y - 2);
   ctx.quadraticCurveTo(w.x - fx * 20, w.y - 6 + bob, w.x - fx * 18, w.y - 12 + bob);
   ctx.stroke();
-  // Body.
-  ctx.fillStyle = '#7d7a84';
+  // Body, with a dark outline so the wolf reads against the grass.
+  ctx.fillStyle = fur;
   ctx.beginPath();
   ctx.ellipse(w.x, w.y, 16, 9, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.strokeStyle = 'rgba(30,28,36,0.55)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  if (w.alpha) {
+    ctx.fillStyle = '#c9c2b4';
+    ctx.beginPath();
+    ctx.ellipse(w.x + fx * 5, w.y + 5, 7, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   // Head.
-  circle(ctx, w.x + fx * 13, w.y - 4 + bob * 0.5, 8, '#8a8794');
+  circle(ctx, w.x + fx * 13, w.y - 4 + bob * 0.5, 8, furHead);
+  ctx.strokeStyle = 'rgba(30,28,36,0.55)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(w.x + fx * 13, w.y - 4 + bob * 0.5, 8, 0, Math.PI * 2);
+  ctx.stroke();
   // Ears.
-  ctx.fillStyle = '#6e6a72';
+  ctx.fillStyle = furDark;
   ctx.beginPath();
   ctx.moveTo(w.x + fx * 9, w.y - 10);
   ctx.lineTo(w.x + fx * 7, w.y - 17);
@@ -322,15 +410,17 @@ function drawWolf(ctx, w, time) {
   ctx.lineTo(w.x + fx * 19, w.y - 10);
   ctx.closePath();
   ctx.fill();
-  // Snout + eye.
+  // Snout + eye — the eye is the thing you spot first in the dark.
   ctx.fillStyle = '#5e5a66';
   ctx.beginPath();
   ctx.ellipse(w.x + fx * 20, w.y - 2 + bob * 0.5, 4, 3, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#ff5a3c';
-  circle(ctx, w.x + fx * 14, w.y - 6 + bob * 0.5, 1.6, '#ff5a3c');
+  ctx.fillStyle = '#ff6a45';
+  circle(ctx, w.x + fx * 14, w.y - 6 + bob * 0.5, 2.2, '#ff6a45');
+  ctx.fillStyle = 'rgba(255,220,180,0.9)';
+  circle(ctx, w.x + fx * 14.7, w.y - 6.7 + bob * 0.5, 0.8, 'rgba(255,220,180,0.9)');
   // Legs.
-  ctx.strokeStyle = '#6e6a72';
+  ctx.strokeStyle = furDark;
   ctx.lineWidth = 3;
   for (let i = -1; i <= 1; i += 2) {
     ctx.beginPath();
@@ -342,6 +432,7 @@ function drawWolf(ctx, w, time) {
   if (w.hp < w.maxHp) {
     bar(ctx, w.x - 16, w.y - 26, 32, 5, w.hp / w.maxHp, '#e84a3c', 'rgba(0,0,0,0.5)');
   }
+  if (w.alpha) ctx.restore();
 }
 
 function drawFire(ctx, f, time) {
@@ -391,8 +482,8 @@ function drawLighting(ctx, game, cam) {
   } else if (phase === 'night' || phase === 'latenight') {
     dark = 0.66;
   } else if (phase === 'dawn') {
-    dark = 0.14;
-    tint = '40,30,60';
+    dark = 0.18;
+    tint = '46,32,66';
   }
   if (dark <= 0) return;
   const lc = drawLighting._c || (drawLighting._c = document.createElement('canvas'));
@@ -429,6 +520,19 @@ function drawLighting(ctx, game, cam) {
     ctx.beginPath();
     ctx.arc(f.x - cam.x, f.y - cam.y, 200, 0, Math.PI * 2);
     ctx.fill();
+  }
+  // Low sun on the horizon: sunrise at dawn, sunset at dusk.
+  const sun = phase === 'dawn'
+    ? { x: w * 0.82, y: h * 0.12, r: 520, c: '255,170,90', a: 0.20 }
+    : phase === 'dusk'
+      ? { x: w * 0.15, y: h * 0.16, r: 520, c: '255,120,50', a: 0.18 }
+      : null;
+  if (sun) {
+    const g = ctx.createRadialGradient(sun.x, sun.y, 0, sun.x, sun.y, sun.r);
+    g.addColorStop(0, `rgba(${sun.c},${sun.a})`);
+    g.addColorStop(1, `rgba(${sun.c},0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
   }
   ctx.restore();
 }
@@ -728,6 +832,47 @@ function drawWin(ctx, game) {
   );
 }
 
+// ---------------------------------------------------------------- ambient
+// Small life that costs almost nothing: fireflies after dark, drifting
+// leaves and pollen by day. Screen-space, seeded by index so the pattern
+// is stable; positions drift with game time.
+function hash01(n) {
+  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+function drawAmbient(ctx, game) {
+  const { w, h } = CFG.view;
+  const phase = game.phase;
+  const time = game.time;
+  if (phase === 'dusk' || phase === 'night' || phase === 'latenight') {
+    // Fireflies: slow drift, pulsing glow.
+    for (let i = 0; i < 14; i++) {
+      const x = ((hash01(i) * (w + 120) + time * (6 + (i % 3) * 4)) % (w + 120)) - 60;
+      const y = ((hash01(i + 50) * (h + 80) + Math.sin(time * 0.6 + i * 2.1) * 18) % (h + 80)) - 40;
+      const a = 0.3 + 0.45 * Math.abs(Math.sin(time * 1.8 + i));
+      ctx.fillStyle = `rgba(190,255,120,${a * 0.22})`;
+      ctx.beginPath();
+      ctx.arc(x, y, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(200,255,130,${a})`;
+      ctx.beginPath();
+      ctx.arc(x, y, 2.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    // Leaves and pollen drifting down through the daylight.
+    for (let i = 0; i < 10; i++) {
+      const x = ((hash01(i + 100) * (w + 60) + time * 8 + Math.sin(time * 0.8 + i) * 12) % (w + 60)) - 30;
+      const y = ((hash01(i + 150) * (h + 60) + time * (10 + (i % 3) * 4)) % (h + 60)) - 30;
+      ctx.fillStyle = i % 2 ? 'rgba(240,230,150,0.55)' : 'rgba(190,220,140,0.5)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, 2.6, 1.6, Math.sin(time + i) * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
 // ---------------------------------------------------------------- main draw
 export function renderGame(ctx, game) {
   const { w, h } = CFG.view;
@@ -780,7 +925,7 @@ export function renderGame(ctx, game) {
   ctx.textAlign = 'left';
   // Drifting clouds cast soft moving shade.
   for (const c of game.world.clouds) {
-    ctx.fillStyle = 'rgba(255,255,255,0.10)';
+    ctx.fillStyle = 'rgba(15,25,10,0.10)';
     ctx.beginPath();
     ctx.ellipse(c.x, c.y, 90 * c.s, 26 * c.s, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -789,8 +934,9 @@ export function renderGame(ctx, game) {
     ctx.fill();
   }
   ctx.restore();
-  // Night lighting, then HUD, then screens.
+  // Night lighting, then ambient life, then HUD, then screens.
   drawLighting(ctx, game, cam);
+  drawAmbient(ctx, game);
   if (game.state === 'play' || game.state === 'pause') drawHud(ctx, game);
   if (game.state === 'title') drawTitle(ctx, game);
   if (game.state === 'pause') drawPause(ctx);

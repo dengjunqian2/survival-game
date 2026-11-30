@@ -35,6 +35,7 @@ export function generateWorld(seed) {
 
   const trees = scatter(CFG.scatter.trees, 15, 21, (x, y) => !inPond(x, y)).map((t) => ({
     ...t, kind: 'tree', hp: CFG.player.gatherHits, maxHp: CFG.player.gatherHits, yield: 3, resource: 'wood', regrow: 0,
+    pine: rng.range(0, 1) < 0.35, // about a third of the trees are pines
   }));
   const rocks = scatter(CFG.scatter.rocks, 12, 18, (x, y) => !inPond(x, y)).map((t) => ({
     ...t, kind: 'rock', hp: CFG.player.gatherHits, maxHp: CFG.player.gatherHits, yield: 3, resource: 'stone', regrow: 0,

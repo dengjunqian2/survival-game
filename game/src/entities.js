@@ -96,6 +96,10 @@ export class Wolf {
     this.r = CFG.wolf.radius;
     this.hp = CFG.wolf.hp;
     this.maxHp = CFG.wolf.hp;
+    this.alpha = false; // the night's alpha: bigger, faster, harder, richer
+    this.speedBonus = 0; // nights get quicker as the vale gets darker
+    this.bite = CFG.wolf.biteDamage;
+    this.meatDrop = 2;
     this.state = 'stalk'; // stalk | chase | attack | circle
     this.attackCd = 0;
     this.walkPhase = Math.random() * 6;
@@ -106,6 +110,10 @@ export class Wolf {
 
   get alive() {
     return this.hp > 0;
+  }
+
+  get spd() {
+    return CFG.wolf.speed + this.speedBonus + (this.alpha ? CFG.wolf.alphaSpeedBonus : 0);
   }
 
   update(dt, game) {
@@ -133,7 +141,7 @@ export class Wolf {
       this.circleAng += dt * 0.7 * this.circleDir;
       const tx = ward.x + Math.cos(this.circleAng) * (CFG.wolf.fireWard + 14);
       const ty = ward.y + Math.sin(this.circleAng) * (CFG.wolf.fireWard + 14);
-      this.stepToward(tx, ty, dt, CFG.wolf.speed * 0.55);
+      this.stepToward(tx, ty, dt, this.spd * 0.55);
       return;
     }
 
@@ -147,10 +155,10 @@ export class Wolf {
     }
     if (dist < CFG.wolf.sight) {
       this.state = 'chase';
-      this.stepToward(p.x, p.y, dt, CFG.wolf.speed);
+      this.stepToward(p.x, p.y, dt, this.spd);
     } else {
       this.state = 'stalk';
-      this.stepToward(p.x, p.y, dt, CFG.wolf.speed * 0.4);
+      this.stepToward(p.x, p.y, dt, this.spd * 0.4);
     }
   }
 

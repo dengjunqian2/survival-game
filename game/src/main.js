@@ -103,10 +103,10 @@ export class Game {
   }
 
   onWolfBite(wolf) {
-    if (this.player.hurt(CFG.wolf.biteDamage)) {
+    if (this.player.hurt(wolf.bite)) {
       this.sounds.hurt();
       this.shake = 7;
-      this.floatText(this.player.x, this.player.y - 26, `-${CFG.wolf.biteDamage}`, '#ff8a7a');
+      this.floatText(this.player.x, this.player.y - 26, `-${wolf.bite}`, '#ff8a7a');
       if (this.player.hp <= 0) this.die();
     }
   }
@@ -161,9 +161,9 @@ export class Game {
       this.floatText(w.x, w.y - 24, `-${p.damage}`, '#ffe9b0');
       if (dead) {
         this.slain++;
-        this.score += CFG.score.wolf;
-        this.player.inv.meat = (this.player.inv.meat ?? 0) + 2;
-        this.floatText(w.x, w.y - 40, '+2 Meat', '#ffb347');
+        this.score += CFG.score.wolf + (w.alpha ? CFG.score.wolf : 0);
+        this.player.inv.meat = (this.player.inv.meat ?? 0) + w.meatDrop;
+        this.floatText(w.x, w.y - 40, `+${w.meatDrop} Meat`, '#ffb347');
         this.sounds.wolfDie();
         this.burst(w.x, w.y, '#8a8794', 16);
       }
@@ -182,11 +182,22 @@ export class Game {
       const r = 700 + Math.random() * 260;
       const x = Math.max(60, Math.min(CFG.world.w - 60, this.player.x + Math.cos(a) * r));
       const y = Math.max(60, Math.min(CFG.world.h - 60, this.player.y + Math.sin(a) * r));
-      this.wolves.push(new Wolf(x, y));
+      const w = new Wolf(x, y);
+      // The vale gets quicker every night; from night 2 the pack has an alpha.
+      w.speedBonus = (this.day - 1) * CFG.wolf.speedPerDay;
+      if (this.day >= 2 && i === 0) {
+        w.alpha = true;
+        w.hp = w.maxHp = CFG.wolf.alphaHp;
+        w.r = CFG.wolf.radius + 3;
+        w.bite = CFG.wolf.alphaBite;
+        w.meatDrop = CFG.wolf.alphaMeat;
+      }
+      this.wolves.push(w);
     }
     if (n > 0) {
       this.sounds.howl();
-      this.pushToast(`Dusk — ${n} ${n === 1 ? 'wolf' : 'wolves'} stir in the dark`, true);
+      const alphaNote = this.day >= 2 ? ' — an alpha leads the pack' : '';
+      this.pushToast(`Dusk — ${n} ${n === 1 ? 'wolf' : 'wolves'} stir in the dark${alphaNote}`, true);
     }
   }
 
@@ -262,6 +273,7 @@ export class Game {
           return;
       }
       this.sounds.chime();
+      this.sounds.birds(); // a new dawn, a few birds brave the light
       this.pushToast(`Day ${this.day} — you survived the night`, true);
     }
     const phase = this.phase;

@@ -21,8 +21,10 @@ export function applyShot(game, name, seed) {
   const cx = CFG.world.w / 2;
   const cy = CFG.world.h / 2;
   if (name === 'dawn') {
-    // Day 1 morning: Asha gathering berries at the pond's edge, full bars.
-    game.setDayTime(1, 0.12);
+    // Day 1 dawn: Asha gathering berries at the pond's edge, full bars.
+    // Fraction 0.04 is inside the dawn phase, so the shot reads as dawn:
+    // purple light, low sun, the label says Dawn.
+    game.setDayTime(1, 0.04);
     p.x = cx - 320;
     p.y = cy - 180;
     p.hp = 100;
@@ -55,7 +57,9 @@ export function applyShot(game, name, seed) {
     p.hp = 96;
     p.hunger = 78;
     stock(game, { wood: 12, stone: 8, berry: 6, mushroom: 2, fiber: 5 });
-    placeWolves(game, [[cx + 420, cy - 120]]);
+    // Relative to the player, not the world centre: the shot's tree can sit
+    // anywhere in a 400 px radius, and a world-anchored wolf lands off-frame.
+    placeWolves(game, [[p.x + 300, p.y - 220]]);
     game.objective = 'Chop wood — a campfire takes 5 wood + 3 stone';
   } else if (name === 'dusk') {
     // Dusk: campfire lit, two wolves circling its light, torch in hand.
@@ -92,6 +96,13 @@ export function applyShot(game, name, seed) {
       [cx - 300, cy - 90],
       [cx + 320, cy + 210],
     ]);
+    // Day 2: the wolf nearest the player is the pack's alpha.
+    const alpha = game.wolves[0];
+    alpha.alpha = true;
+    alpha.hp = alpha.maxHp = CFG.wolf.alphaHp;
+    alpha.r = CFG.wolf.radius + 3;
+    alpha.bite = CFG.wolf.alphaBite;
+    alpha.meatDrop = CFG.wolf.alphaMeat;
     game.objective = 'Survive the night — dawn is coming';
   } else {
     return false;
