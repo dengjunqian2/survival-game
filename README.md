@@ -10,6 +10,7 @@
 - Gathering that leads to crafting that answers a danger: campfire wards wolves, spike walls break their charges, a spear hits back, a torch carries light with you.
 - The pack gets bolder: from the second night an alpha wolf leads the hunt — bigger, faster, and worth more meat — and every wolf quickens a little with each night.
 - Health and hunger, an inventory, eating, a score — and a fire that crackles, wind in the grass, birds at dawn, fireflies after dark.
+- A sky that reads at a glance: a rising sun at dawn, a setting sun at dusk, stars and a moon at night, embers rising off every fire, sun glints on the pond.
 
 ## Run it
 
