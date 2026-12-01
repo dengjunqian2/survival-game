@@ -449,6 +449,15 @@ function drawFire(ctx, f, time) {
   ctx.ellipse(f.x, f.y + 4, 14, 6, 0, 0, Math.PI * 2);
   ctx.fill();
   flame(ctx, f.x, f.y - 8, 12 + Math.sin(time * 9) * 2, time);
+  // Embers rise off the flame — deterministic drift, no state.
+  for (let i = 0; i < 5; i++) {
+    const cyc = (time * 0.45 + i * 0.37) % 1;
+    const ex = f.x + (i - 2) * 7 + Math.sin(time * 2 + i * 2.4) * 7 * (1 - cyc);
+    const ey = f.y - 14 - cyc * 52;
+    ctx.globalAlpha = (1 - cyc) * 0.9;
+    circle(ctx, ex, ey, 2.4 - cyc, i % 2 ? '#ffb347' : '#ffd94d');
+  }
+  ctx.globalAlpha = 1;
 }
 
 function drawWall(ctx, w) {
@@ -474,6 +483,7 @@ function drawWall(ctx, w) {
 function drawLighting(ctx, game, cam) {
   const { w, h } = CFG.view;
   const phase = game.phase;
+  const time = game.time;
   let dark = 0;
   let tint = '8,12,38';
   if (phase === 'dusk') {
@@ -533,8 +543,52 @@ function drawLighting(ctx, game, cam) {
     g.addColorStop(1, `rgba(${sun.c},0)`);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
+    // A visible disc on the horizon — the glow alone reads as haze.
+    const disc = phase === 'dawn'
+      ? { x: w * 0.82, y: h * 0.14 }
+      : { x: w * 0.15, y: h * 0.18 };
+    ctx.fillStyle = phase === 'dawn' ? 'rgba(255, 226, 160, 0.95)' : 'rgba(255, 196, 130, 0.95)';
+    ctx.beginPath();
+    ctx.arc(disc.x, disc.y, 30, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 250, 225, 0.95)';
+    ctx.beginPath();
+    ctx.arc(disc.x, disc.y, 16, 0, Math.PI * 2);
+    ctx.fill();
   }
   ctx.restore();
+  // Sky: stars and a moon, drawn on the main canvas after the dark so the
+  // firelight holes never eat them. Faint at dusk, full at night.
+  if (phase === 'night' || phase === 'latenight' || phase === 'dusk') {
+    const starA = phase === 'dusk' ? 0.4 : 1;
+    for (let i = 0; i < 70; i++) {
+      const x = hash01(i) * w;
+      const y = hash01(i + 500) * h * 0.62;
+      const tw = 0.35 + 0.65 * Math.abs(Math.sin(time * 0.7 + i * 1.3));
+      ctx.fillStyle = `rgba(235, 240, 255, ${0.75 * tw * starA})`;
+      ctx.beginPath();
+      ctx.arc(x, y, 0.8 + hash01(i + 900) * 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const moonA = phase === 'dusk' ? 0.55 : 0.95;
+    const mx = w * 0.86;
+    const my = h * 0.13;
+    const mg = ctx.createRadialGradient(mx, my, 0, mx, my, 70);
+    mg.addColorStop(0, `rgba(220, 230, 255, ${0.25 * moonA})`);
+    mg.addColorStop(1, 'rgba(220, 230, 255, 0)');
+    ctx.fillStyle = mg;
+    ctx.beginPath();
+    ctx.arc(mx, my, 70, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = `rgba(238, 242, 255, ${moonA})`;
+    ctx.beginPath();
+    ctx.arc(mx, my, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = `rgba(200, 210, 235, ${moonA * 0.8})`;
+    circle(ctx, mx - 7, my - 4, 4, `rgba(200, 210, 235, ${moonA * 0.8})`);
+    circle(ctx, mx + 6, my + 7, 3, `rgba(200, 210, 235, ${moonA * 0.8})`);
+    circle(ctx, mx + 9, my - 8, 2.2, `rgba(200, 210, 235, ${moonA * 0.8})`);
+  }
 }
 
 // ---------------------------------------------------------------- HUD
@@ -836,6 +890,41 @@ function drawWin(ctx, game) {
 // Small life that costs almost nothing: fireflies after dark, drifting
 // leaves and pollen by day. Screen-space, seeded by index so the pattern
 // is stable; positions drift with game time.
+// Sun glints on the pond — only while there is daylight to catch.
+function drawPondSparkle(ctx, game) {
+  const phase = game.phase;
+  if (phase === 'night' || phase === 'latenight') return;
+  const p = game.world.pond;
+  const time = game.time;
+  const spots = [[-0.42, -0.18], [0.08, 0.28], [0.46, -0.08], [-0.16, 0.38], [0.3, 0.06]];
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+  ctx.lineWidth = 1.6;
+  for (let i = 0; i < spots.length; i++) {
+    const a = 0.2 + 0.35 * (0.5 + 0.5 * Math.sin(time * 1.4 + i * 1.9));
+    const x = p.x + spots[i][0] * p.rx;
+    const y = p.y + spots[i][1] * p.ry;
+    const r = 4 + 2 * Math.sin(time * 1.1 + i);
+    ctx.globalAlpha = a;
+    ctx.beginPath();
+    ctx.moveTo(x - r, y);
+    ctx.lineTo(x + r, y);
+    ctx.moveTo(x, y - r);
+    ctx.lineTo(x, y + r);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// A soft vignette pulls the eye to the middle of the vale.
+function drawVignette(ctx) {
+  const { w, h } = CFG.view;
+  const g = ctx.createRadialGradient(w / 2, h / 2, h * 0.42, w / 2, h / 2, h * 0.8);
+  g.addColorStop(0, 'rgba(10,8,6,0)');
+  g.addColorStop(1, 'rgba(10,8,6,0.16)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+}
+
 function hash01(n) {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return s - Math.floor(s);
@@ -883,6 +972,7 @@ export function renderGame(ctx, game) {
   ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
   // Ground + pond.
   ctx.drawImage(groundCanvas(game.world), 0, 0);
+  drawPondSparkle(ctx, game);
   // Flowers and grass first (under everything).
   for (const f of game.world.flowers) drawFlower(ctx, f, time);
   for (const g of game.world.grass) {
@@ -934,8 +1024,9 @@ export function renderGame(ctx, game) {
     ctx.fill();
   }
   ctx.restore();
-  // Night lighting, then ambient life, then HUD, then screens.
+  // Night lighting, then a soft vignette, then ambient life, then HUD, then screens.
   drawLighting(ctx, game, cam);
+  drawVignette(ctx);
   drawAmbient(ctx, game);
   if (game.state === 'play' || game.state === 'pause') drawHud(ctx, game);
   if (game.state === 'title') drawTitle(ctx, game);

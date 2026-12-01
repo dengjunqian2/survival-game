@@ -39,6 +39,11 @@ export function applyShot(game, name, seed) {
       Math.hypot(a.x - p.x, a.y - p.y) < Math.hypot(b.x - p.x, b.y - p.y) ? a : b);
     nearBush.x = p.x - 120;
     nearBush.y = p.y + 90;
+    // A mushroom in the near foreground, so the cover has depth in front of her.
+    const nearMushroom = game.world.mushrooms.reduce((a, b) =>
+      Math.hypot(a.x - p.x, a.y - p.y) < Math.hypot(b.x - p.x, b.y - p.y) ? a : b);
+    nearMushroom.x = p.x + 78;
+    nearMushroom.y = p.y + 118;
     game.objective = 'Gather wood and stone before dusk';
   } else if (name === 'gather') {
     // Midday: chopping a tree with a stocked pack, a wolf watching far off.
@@ -75,6 +80,7 @@ export function applyShot(game, name, seed) {
     placeWolves(game, [
       [cx + 190, cy - 130],
       [cx - 260, cy + 190],
+      [cx - 420, cy - 260],
     ]);
     game.objective = 'Night is coming — stay in the firelight';
   } else if (name === 'night') {

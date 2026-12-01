@@ -234,7 +234,7 @@ export class Game {
         this.sounds.ensure();
         this.sounds.click();
         this.state = 'play';
-        this.pushToast('Day 1 — gather, build, survive', true);
+        this.pushToast('Day 1 — chop a tree with E, then build a campfire (key 1)', true);
       }
       return;
     }
