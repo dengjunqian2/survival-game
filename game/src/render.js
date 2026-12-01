@@ -523,12 +523,14 @@ function drawLighting(ctx, game, cam) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   for (const f of game.structures.fires) {
-    const g = ctx.createRadialGradient(f.x - cam.x, f.y - cam.y, 0, f.x - cam.x, f.y - cam.y, 200);
+    // The glow breathes with the flame — a slow flicker, pure function of time.
+    const fr = 190 + Math.sin(time * 9 + f.x) * 14;
+    const g = ctx.createRadialGradient(f.x - cam.x, f.y - cam.y, 0, f.x - cam.x, f.y - cam.y, fr);
     g.addColorStop(0, 'rgba(255,150,50,0.20)');
     g.addColorStop(1, 'rgba(255,150,50,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(f.x - cam.x, f.y - cam.y, 200, 0, Math.PI * 2);
+    ctx.arc(f.x - cam.x, f.y - cam.y, fr, 0, Math.PI * 2);
     ctx.fill();
   }
   // Low sun on the horizon: sunrise at dawn, sunset at dusk.
@@ -544,16 +546,24 @@ function drawLighting(ctx, game, cam) {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
     // A visible disc on the horizon — the glow alone reads as haze.
+    // Warm gradient, not a flat pale circle: bright core, gold middle,
+    // orange rim, so it reads as a low sun and not a white ball.
     const disc = phase === 'dawn'
       ? { x: w * 0.82, y: h * 0.14 }
       : { x: w * 0.15, y: h * 0.18 };
-    ctx.fillStyle = phase === 'dawn' ? 'rgba(255, 226, 160, 0.95)' : 'rgba(255, 196, 130, 0.95)';
+    const dg = ctx.createRadialGradient(disc.x, disc.y, 0, disc.x, disc.y, 32);
+    if (phase === 'dawn') {
+      dg.addColorStop(0, 'rgba(255, 250, 225, 0.98)');
+      dg.addColorStop(0.45, 'rgba(255, 214, 130, 0.95)');
+      dg.addColorStop(1, 'rgba(255, 150, 60, 0.85)');
+    } else {
+      dg.addColorStop(0, 'rgba(255, 246, 214, 0.98)');
+      dg.addColorStop(0.45, 'rgba(255, 190, 110, 0.95)');
+      dg.addColorStop(1, 'rgba(255, 120, 40, 0.85)');
+    }
+    ctx.fillStyle = dg;
     ctx.beginPath();
-    ctx.arc(disc.x, disc.y, 30, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255, 250, 225, 0.95)';
-    ctx.beginPath();
-    ctx.arc(disc.x, disc.y, 16, 0, Math.PI * 2);
+    ctx.arc(disc.x, disc.y, 32, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
@@ -584,10 +594,12 @@ function drawLighting(ctx, game, cam) {
     ctx.beginPath();
     ctx.arc(mx, my, 24, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = `rgba(200, 210, 235, ${moonA * 0.8})`;
-    circle(ctx, mx - 7, my - 4, 4, `rgba(200, 210, 235, ${moonA * 0.8})`);
-    circle(ctx, mx + 6, my + 7, 3, `rgba(200, 210, 235, ${moonA * 0.8})`);
-    circle(ctx, mx + 9, my - 8, 2.2, `rgba(200, 210, 235, ${moonA * 0.8})`);
+    // Craters, dark enough to survive JPEG: the old ones were nearly invisible.
+    ctx.fillStyle = `rgba(172, 186, 218, ${moonA * 0.85})`;
+    circle(ctx, mx - 7, my - 4, 5, `rgba(172, 186, 218, ${moonA * 0.85})`);
+    circle(ctx, mx + 6, my + 7, 3.6, `rgba(172, 186, 218, ${moonA * 0.85})`);
+    circle(ctx, mx + 9, my - 8, 2.8, `rgba(172, 186, 218, ${moonA * 0.85})`);
+    circle(ctx, mx - 1, my + 11, 2.4, `rgba(172, 186, 218, ${moonA * 0.85})`);
   }
 }
 
@@ -739,6 +751,16 @@ function drawHud(ctx, game) {
     const x = cx0 + 12 + i * 136;
     ctx.fillStyle = ok ? '#ffd27d' : '#8a8378';
     ctx.fillText(`[${r.key}] ${r.name}`, x, invY + 38);
+    // A gold underline under recipes you can afford right now — the name
+    // colour alone is easy to miss at a glance in a screenshot.
+    if (ok) {
+      ctx.strokeStyle = 'rgba(255, 210, 125, 0.85)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x, invY + 44);
+      ctx.lineTo(x + 116, invY + 44);
+      ctx.stroke();
+    }
     ctx.fillStyle = '#c9c2b4';
     ctx.fillText(costText(r.cost), x, invY + 56);
     ctx.fillText(r.blurb, x, invY + 72);
@@ -896,6 +918,19 @@ function drawPondSparkle(ctx, game) {
   if (phase === 'night' || phase === 'latenight') return;
   const p = game.world.pond;
   const time = game.time;
+  // Low sun catches the water: a warm streak across the pond at dawn and
+  // dusk, when the pond is the cover shot's biggest feature.
+  if (phase === 'dawn' || phase === 'dusk') {
+    const warm = phase === 'dawn' ? '255, 200, 120' : '255, 150, 70';
+    const sx = p.x + (phase === 'dawn' ? p.rx * 0.28 : -p.rx * 0.28);
+    const sg = ctx.createRadialGradient(sx, p.y, 0, sx, p.y, p.rx * 0.7);
+    sg.addColorStop(0, `rgba(${warm},0.30)`);
+    sg.addColorStop(1, `rgba(${warm},0)`);
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.ellipse(sx, p.y, p.rx * 0.7, p.ry * 0.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   const spots = [[-0.42, -0.18], [0.08, 0.28], [0.46, -0.08], [-0.16, 0.38], [0.3, 0.06]];
   ctx.strokeStyle = 'rgba(255,255,255,0.8)';
   ctx.lineWidth = 1.6;
@@ -957,6 +992,19 @@ function drawAmbient(ctx, game) {
       ctx.fillStyle = i % 2 ? 'rgba(240,230,150,0.55)' : 'rgba(190,220,140,0.5)';
       ctx.beginPath();
       ctx.ellipse(x, y, 2.6, 1.6, Math.sin(time + i) * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Butterflies by day: two flapping wings on a slow deterministic drift.
+    // The midday shot was the flattest of the four — this gives it life.
+    const wingCols = ['#ffd94d', '#f2e3c0', '#a2c8e8'];
+    for (let i = 0; i < 6; i++) {
+      const bx = ((hash01(i + 300) * (w + 80) + time * (14 + (i % 3) * 6)) % (w + 80)) - 40;
+      const by = ((hash01(i + 350) * (h * 0.7) + Math.sin(time * 0.9 + i * 2.3) * 26) % (h + 80)) - 40;
+      const flap = Math.abs(Math.sin(time * 9 + i * 1.7));
+      ctx.fillStyle = wingCols[i % 3];
+      ctx.beginPath();
+      ctx.ellipse(bx - 3 - flap * 1.5, by, 3.4, 2.4 - flap * 1.2, -0.5, 0, Math.PI * 2);
+      ctx.ellipse(bx + 3 + flap * 1.5, by, 3.4, 2.4 - flap * 1.2, 0.5, 0, Math.PI * 2);
       ctx.fill();
     }
   }
