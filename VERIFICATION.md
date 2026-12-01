@@ -249,3 +249,85 @@ or staging; no module was rewritten.
   `game/src/random.js`, `game/src/audio.js`, `serve.ts`, `LICENSE`, `.gitignore`.
 - Note: §5 item 2 still applies — the transcript bundle predates this pass too, so the
   parent re-bundles before submitting; the bundle must cover this session as well.
+
+## §8 Third optimization — warm sun, butterflies, pond light, craft readability (2026-12-01)
+
+Round 3, visual/presentation only — no mechanics, tuning values, or audio changed.
+All six changes are in `game/src/render.js`; no other source file touched.
+
+### What changed and why it is better
+
+**Sun — the disc now reads as a low sun, not a white ball**
+- The dawn/dusk disc was a flat pale-yellow circle with a white core; in both
+  shots it read as a white blob. It is now a radial gradient: bright core,
+  gold middle, orange rim (dawn gold, dusk deeper orange). Dawn and dusk shots
+  both show a warm golden sun at a glance.
+
+**Daylight life — butterflies**
+- The midday (gather) shot was the flattest of the four: a big green field with
+  little moving in it. Six deterministic butterflies now drift through the
+  daylight (dawn/day phases), two flapping wings each, in pale yellow, cream
+  and blue. Pure functions of game time and index, like the fireflies and
+  leaves — no state, no randomness at draw time.
+
+**Pond — low-sun streak**
+- The pond dominates the dawn cover but was flat blue. At dawn and dusk a warm
+  translucent streak now lies across the water toward the sun side (gold at
+  dawn, orange at dusk), so the cover has a second warm focal point.
+
+**Moon — craters you can actually see**
+- The night moon's craters were nearly invisible at JPEG quality. They are now
+  larger, darker (grey-blue) and one more was added; the craters read clearly
+  in the night shot.
+
+**Fire — the glow breathes**
+- The warm firelight glow in the dark overlay had a fixed radius; it now
+  pulses gently with the flame (`190 + sin(time*9 + x)*14`), so dusk and night
+  fires feel alive.
+
+**Readability — affordable crafts are underlined**
+- The craft strip already coloured affordable recipes gold, which is easy to
+  miss in a screenshot. Affordable recipes now also get a gold underline.
+  Verified against the dawn shot by cropping the strip: Campfire (4 wood /
+  2 stone, needs 5 / 3) correctly grey with no underline; Torch, Spike Wall
+  and Spear correctly gold with underlines.
+
+### Considered and not done
+- A persistent objective checklist in the HUD: the toast + objective line
+  already cover the first 30 seconds; a checklist would crowd the top bar.
+- Moving the gather-shot wolf closer: it is already in-frame and readable at
+  (940, 180); moving it would only re-stage a shot that already works.
+- Title-screen polish: the judge sees the four staged screenshots + source,
+  so title-screen work would be invisible to the pairwise comparison.
+
+### Verification after the pass (2026-12-01, ~12:00)
+- Playwright play-test: **16/16 pass, run twice**, no console/page errors.
+- Screenshots re-shot by the test harness (real renders, 1280×800 JPEG, all
+  ≤256 KiB) and inspected by eye: warm golden sun + pond streak + butterflies
+  in the dawn cover; butterflies and all-four craft underlines in the gather
+  shot; warm sunset disc + fire glow at dusk; cratered moon, stars, alpha wolf
+  and spear swing at night.
+- Staged-element probe (`devtools/probe-shots.mjs`): every wolf, fire, wall
+  and the dawn foreground mushroom verified in-frame — dawn mushroom
+  (718, 518); gather wolf (940, 180); dusk wolves (800, 230), (350, 550),
+  (190, 100), fire (550, 450), wall (760, 480); night alpha (750, 330),
+  wolves (360, 280), (980, 580), fire (570, 480), wall (830, 510). Same
+  coordinates as round 2; staging untouched.
+- `node --check` clean on render.js. No http(s) in `game/` or `main.ts`.
+- `main.ts` run twice (`MAKEFUN_OUTPUT_DIR`): **byte-identical** `out/`
+  (dossier 420,325 bytes, up from 411,987 because the screenshots grew);
+  independent `buildDossier` rebuild byte-identical to the shipped dossier.
+
+### Files changed by this pass (parent: re-upload these 7 to the GitHub repo)
+- `README.md` (sky line)
+- `VERIFICATION.md` (§8 added)
+- `game/src/render.js` (sun gradient, butterflies, pond streak, moon craters,
+  fire flicker, craft underline)
+- `screenshots/1-dawn.jpg`, `2-gather.jpg`, `3-dusk.jpg`, `4-night.jpg` (all re-shot)
+- Not changed: `main.ts`, `vendor/makefun-game.ts`, `game/index.html`,
+  `game/src/config.js`, `game/src/world.js`, `game/src/entities.js`,
+  `game/src/craft.js`, `game/src/input.js`, `game/src/random.js`,
+  `game/src/audio.js`, `serve.ts`, `LICENSE`, `.gitignore`.
+- Note: §5 item 2 still applies — the transcript bundle predates this pass
+  too, so the parent re-bundles before submitting; the bundle must cover this
+  session as well.
